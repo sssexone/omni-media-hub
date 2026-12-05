@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>羽泰自媒体全平台助手</title>
+    <style>
+      * { box-sizing: border-box; }
+      body {
+        width: 340px;
+        margin: 0;
+        padding: 16px;
+        font-family: system-ui, -apple-system, sans-serif;
+        background: #060913;
+        color: #e2e8f0;
+      }
+      .header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+      .title { font-size: 14px; font-weight: 700; color: #fff; }
+      .badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: rgba(16,185,129,0.15); color: #34d399; border: 1px solid rgba(16,185,129,0.3); }
+      .card { background: rgba(15,23,42,0.85); border: 1px solid rgba(148,163,184,0.2); border-radius: 12px; padding: 12px; margin-bottom: 10px; }
+      label { display: block; font-size: 11px; color: #94a3b8; margin-bottom: 4px; }
+      input { width: 100%; background: #0b1120; border: 1px solid #334155; color: #fff; border-radius: 8px; padding: 7px 9px; font-size: 12px; margin-bottom: 8px; }
+      button { width: 100%; border: none; border-radius: 8px; padding: 8px 10px; font-size: 12px; font-weight: 600; cursor: pointer; color: #fff; background: linear-gradient(135deg, #0ea5e9, #4f46e5); }
+      button.secondary { background: #1e293b; border: 1px solid #334155; color: #cbd5e1; margin-top: 6px; }
+      button:disabled { opacity: 0.5; cursor: not-allowed; }
+      .status { font-size: 11px; color: #38bdf8; margin-top: 8px; line-height: 1.4; min-height: 16px; }
+      .hidden { display: none; }
+    </style>
+  </head>
+  <body>
+    <div class="header">
+      <div class="title">羽泰自媒体助手</div>
+      <span id="conn-badge" class="badge">未绑定</span>
+    </div>
+
+    <div id="login-card" class="card">
+      <label>工作台接口地址</label>
+      <input id="api-url" value="http://localhost:4000" />
+      <label>租户代号</label>
+      <input id="tenant-slug" value="yutai" />
+      <label>员工邮箱（密码默认 Yutai@123456）</label>
+      <input id="email" value="operator@yutai.local" />
+      <input id="password" type="password" value="Yutai@123456" />
+      <button id="btn-login">登录并绑定此浏览器</button>
+    </div>
+
+    <div id="action-card" class="card hidden">
+      <div id="user-info" style="font-size:12px;color:#cbd5e1;margin-bottom:10px;"></div>
+      <button id="btn-sync-account">一键识别并绑定当前网页账号</button>
+      <button id="btn-poll" class="secondary">立即检查待发布任务</button>
+      <button id="btn-logout" class="secondary">退出绑定</button>
+    </div>
+
+    <div id="status-msg" class="status">提示：先在 Chrome 打开小红书/抖音/B站/视频号创作者后台并扫码登录，再点一键绑定。</div>
+    <script src="popup.js" type="module"></script>
+  </body>
+</html>

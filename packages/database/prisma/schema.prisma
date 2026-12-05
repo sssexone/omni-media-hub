@@ -1,0 +1,412 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum TenantStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum TenantRole {
+  OWNER
+  ADMIN
+  EDITOR
+  REVIEWER
+  OPERATOR
+}
+
+enum Platform {
+  XIAOHONGSHU
+  DOUYIN
+  WECHAT_CHANNELS
+  KUAISHOU
+  BILIBILI
+  WECHAT_OFFICIAL
+  YOUTUBE
+  X
+  INSTAGRAM
+  FACEBOOK
+}
+
+enum MediaType {
+  VIDEO
+  IMAGE_TEXT
+  ARTICLE
+}
+
+enum LoginStatus {
+  ACTIVE
+  EXPIRED
+  RISK_CHECK
+}
+
+enum ExtensionClientStatus {
+  ONLINE
+  OFFLINE
+}
+
+enum ApprovalStatus {
+  DRAFT
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum ApprovalAction {
+  APPROVE
+  REJECT
+}
+
+enum PublishTaskStatus {
+  DRAFT
+  PENDING_APPROVAL
+  REJECTED
+  QUEUED
+  DISPATCHED
+  UPLOADING
+  WAIT_MANUAL_CONFIRM
+  PUBLISHING
+  PUBLISHED
+  LOGIN_EXPIRED
+  RISK_BLOCKED
+  FAILED
+}
+
+enum CommentSentiment {
+  HIGH_INTENT
+  POSITIVE
+  NEUTRAL
+  NEGATIVE
+}
+
+model Tenant {
+  id           String       @id @default(cuid())
+  name         String
+  slug         String       @unique
+  status       TenantStatus @default(ACTIVE)
+  customDomain String?      @unique @map("custom_domain")
+  brandConfig  Json         @default("{}") @map("brand_config")
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
+
+  config            TenantConfig?
+  departments       Department[]
+  members           TenantMember[]
+  extensionClients  ExtensionClient[]
+  socialAccounts    SocialAccount[]
+  contentAssets     ContentAsset[]
+  approvalWorkflows ApprovalWorkflow[]
+  publishBatches    PublishBatch[]
+  auditLogs         AuditLog[]
+
+  @@map("tenants")
+}
+
+model TenantConfig {
+  id               String   @id @default(cuid())
+  tenantId         String   @unique @map("tenant_id")
+  aiProviderConfig Json     @default("{}") @map("ai_provider_config")
+  storageConfig    Json     @default("{}") @map("storage_config")
+  notifyWebhooks   Json     @default("{}") @map("notify_webhooks")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("tenant_configs")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  name         String
+  avatar       String?
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  memberships TenantMember[]
+
+  @@map("users")
+}
+
+model Department {
+  id        String   @id @default(cuid())
+  tenantId  String   @map("tenant_id")
+  parentId  String?  @map("parent_id")
+  name      String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  tenant   Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  parent   Department?    @relation("DeptTree", fields: [parentId], references: [id])
+  children Department[]   @relation("DeptTree")
+  members  TenantMember[]
+  accounts SocialAccount[]
+
+  @@index([tenantId])
+  @@map("departments")
+}
+
+model TenantMember {
+  id           String     @id @default(cuid())
+  tenantId     String     @map("tenant_id")
+  userId       String     @map("user_id")
+  departmentId String?    @map("department_id")
+  role         TenantRole @default(EDITOR)
+  createdAt    DateTime   @default(now()) @map("created_at")
+
+  tenant           Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user             User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  department       Department?       @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  extensionClients ExtensionClient[]
+  createdAssets    ContentAsset[]
+  approvalRecords  ApprovalRecord[]
+  publishBatches   PublishBatch[]
+
+  @@unique([tenantId, userId])
+  @@index([tenantId])
+  @@map("tenant_members")
+}
+
+model ExtensionClient {
+  id              String                @id @default(cuid())
+  tenantId        String                @map("tenant_id")
+  memberId        String                @map("member_id")
+  clientKey       String                @unique @map("client_key")
+  deviceName      String                @map("device_name")
+  status          ExtensionClientStatus @default(OFFLINE)
+  lastHeartbeatAt DateTime?             @map("last_heartbeat_at")
+  createdAt       DateTime              @default(now()) @map("created_at")
+  updatedAt       DateTime              @updatedAt @map("updated_at")
+
+  tenant         Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  member         TenantMember    @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  socialAccounts SocialAccount[]
+
+  @@index([tenantId])
+  @@map("extension_clients")
+}
+
+model SocialAccount {
+  id            String      @id @default(cuid())
+  tenantId      String      @map("tenant_id")
+  departmentId  String?     @map("department_id")
+  boundClientId String?     @map("bound_client_id")
+  platform      Platform
+  accountUid    String      @map("account_uid")
+  nickname      String
+  avatar        String?
+  loginStatus   LoginStatus @default(ACTIVE) @map("login_status")
+  lastCheckedAt DateTime?   @map("last_checked_at")
+  createdAt     DateTime    @default(now()) @map("created_at")
+  updatedAt     DateTime    @updatedAt @map("updated_at")
+
+  tenant       Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  department   Department?      @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  boundClient  ExtensionClient? @relation(fields: [boundClientId], references: [id], onDelete: SetNull)
+  publishTasks PublishTask[]
+
+  @@unique([tenantId, platform, accountUid])
+  @@index([tenantId, platform])
+  @@map("social_accounts")
+}
+
+model ContentAsset {
+  id          String    @id @default(cuid())
+  tenantId    String    @map("tenant_id")
+  creatorId   String    @map("creator_id")
+  title       String
+  mediaType   MediaType @map("media_type")
+  mediaFiles  Json      @default("[]") @map("media_files")
+  rawScript   String?   @map("raw_script")
+  utmCampaign String?   @map("utm_campaign")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  tenant            Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  creator           TenantMember       @relation(fields: [creatorId], references: [id])
+  platformDrafts    PlatformDraft[]
+  approvalInstances ApprovalInstance[]
+  publishBatches    PublishBatch[]
+
+  @@index([tenantId, createdAt])
+  @@map("content_assets")
+}
+
+model PlatformDraft {
+  id          String   @id @default(cuid())
+  tenantId    String   @map("tenant_id")
+  assetId     String   @map("asset_id")
+  platform    Platform
+  title       String
+  body        String
+  tags        Json     @default("[]")
+  coverUrl    String?  @map("cover_url")
+  extraParams Json     @default("{}") @map("extra_params")
+  isValid     Boolean  @default(true) @map("is_valid")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  asset        ContentAsset  @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  publishTasks PublishTask[]
+
+  @@unique([assetId, platform])
+  @@index([tenantId])
+  @@map("platform_drafts")
+}
+
+model ApprovalWorkflow {
+  id        String   @id @default(cuid())
+  tenantId  String   @map("tenant_id")
+  name      String
+  isDefault Boolean  @default(false) @map("is_default")
+  steps     Json     @default("[]")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  tenant    Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  instances ApprovalInstance[]
+
+  @@index([tenantId])
+  @@map("approval_workflows")
+}
+
+model ApprovalInstance {
+  id          String         @id @default(cuid())
+  tenantId    String         @map("tenant_id")
+  assetId     String         @map("asset_id")
+  workflowId  String         @map("workflow_id")
+  status      ApprovalStatus @default(PENDING)
+  currentStep Int            @default(1) @map("current_step")
+  createdAt   DateTime       @default(now()) @map("created_at")
+  updatedAt   DateTime       @updatedAt @map("updated_at")
+
+  asset    ContentAsset     @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  workflow ApprovalWorkflow @relation(fields: [workflowId], references: [id])
+  records  ApprovalRecord[]
+
+  @@index([tenantId, status])
+  @@map("approval_instances")
+}
+
+model ApprovalRecord {
+  id         String         @id @default(cuid())
+  tenantId   String         @map("tenant_id")
+  instanceId String         @map("instance_id")
+  step       Int
+  reviewerId String         @map("reviewer_id")
+  action     ApprovalAction
+  comment    String?
+  createdAt  DateTime       @default(now()) @map("created_at")
+
+  instance ApprovalInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+  reviewer TenantMember     @relation(fields: [reviewerId], references: [id])
+
+  @@index([tenantId, instanceId])
+  @@map("approval_records")
+}
+
+model PublishBatch {
+  id          String    @id @default(cuid())
+  tenantId    String    @map("tenant_id")
+  assetId     String    @map("asset_id")
+  createdById String    @map("created_by_id")
+  scheduledAt DateTime? @map("scheduled_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  tenant    Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  asset     ContentAsset  @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  createdBy TenantMember  @relation(fields: [createdById], references: [id])
+  tasks     PublishTask[]
+
+  @@index([tenantId])
+  @@map("publish_batches")
+}
+
+model PublishTask {
+  id              String            @id @default(cuid())
+  tenantId        String            @map("tenant_id")
+  batchId         String            @map("batch_id")
+  draftId         String            @map("draft_id")
+  socialAccountId String            @map("social_account_id")
+  platform        Platform
+  idempotencyKey  String            @unique @map("idempotency_key")
+  status          PublishTaskStatus @default(PENDING_APPROVAL)
+  retryCount      Int               @default(0) @map("retry_count")
+  scheduledAt     DateTime?         @map("scheduled_at")
+  startedAt       DateTime?         @map("started_at")
+  publishedAt     DateTime?         @map("published_at")
+  publishedUrl    String?           @map("published_url")
+  errorCode       String?           @map("error_code")
+  errorMessage    String?           @map("error_message")
+  createdAt       DateTime          @default(now()) @map("created_at")
+  updatedAt       DateTime          @updatedAt @map("updated_at")
+
+  batch         PublishBatch     @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  draft         PlatformDraft    @relation(fields: [draftId], references: [id], onDelete: Cascade)
+  socialAccount SocialAccount    @relation(fields: [socialAccountId], references: [id], onDelete: Cascade)
+  metrics       MetricSnapshot[]
+  comments      ContentComment[]
+
+  @@index([tenantId, status, scheduledAt])
+  @@map("publish_tasks")
+}
+
+model ContentComment {
+  id                String           @id @default(cuid())
+  tenantId          String           @map("tenant_id")
+  publishTaskId     String           @map("publish_task_id")
+  platform          Platform
+  externalCommentId String           @map("external_comment_id")
+  authorName        String           @map("author_name")
+  content           String
+  sentiment         CommentSentiment @default(NEUTRAL)
+  likeCount         Int              @default(0) @map("like_count")
+  commentedAt       DateTime         @default(now()) @map("commented_at")
+  createdAt         DateTime         @default(now()) @map("created_at")
+
+  publishTask PublishTask @relation(fields: [publishTaskId], references: [id], onDelete: Cascade)
+
+  @@unique([publishTaskId, externalCommentId])
+  @@index([tenantId, platform, commentedAt])
+  @@map("content_comments")
+}
+
+model MetricSnapshot {
+  id             String   @id @default(cuid())
+  tenantId       String   @map("tenant_id")
+  publishTaskId  String   @map("publish_task_id")
+  platform       Platform
+  views          Int      @default(0)
+  likes          Int      @default(0)
+  comments       Int      @default(0)
+  shares         Int      @default(0)
+  followersDelta Int      @default(0) @map("followers_delta")
+  capturedAt     DateTime @default(now()) @map("captured_at")
+
+  publishTask PublishTask @relation(fields: [publishTaskId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, platform, capturedAt])
+  @@map("metric_snapshots")
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  tenantId   String   @map("tenant_id")
+  actorId    String?  @map("actor_id")
+  action     String
+  targetType String   @map("target_type")
+  targetId   String   @map("target_id")
+  payload    Json     @default("{}")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, createdAt])
+  @@map("audit_logs")
+}

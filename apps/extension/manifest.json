@@ -1,0 +1,46 @@
+{
+  "manifest_version": 3,
+  "name": "羽泰自媒体全平台助手",
+  "version": "0.1.0",
+  "description": "复用本地 Chrome 登录态：一键绑定多平台矩阵账号 + 自动填表发布 + 登录态监控",
+  "permissions": ["tabs", "storage", "alarms"],
+  "host_permissions": [
+    "http://localhost:4000/*",
+    "http://127.0.0.1:4000/*",
+    "https://creator.xiaohongshu.com/*",
+    "https://creator.douyin.com/*",
+    "https://channels.weixin.qq.com/*",
+    "https://cp.kuaishou.com/*",
+    "https://member.bilibili.com/*",
+    "https://mp.weixin.qq.com/*",
+    "https://studio.youtube.com/*",
+    "https://x.com/*",
+    "https://www.instagram.com/*",
+    "https://business.facebook.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://creator.xiaohongshu.com/*",
+        "https://creator.douyin.com/*",
+        "https://channels.weixin.qq.com/*",
+        "https://cp.kuaishou.com/*",
+        "https://member.bilibili.com/*",
+        "https://mp.weixin.qq.com/*",
+        "https://studio.youtube.com/*",
+        "https://x.com/*",
+        "https://www.instagram.com/*",
+        "https://business.facebook.com/*"
+      ],
+      "js": ["content-bridge.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
